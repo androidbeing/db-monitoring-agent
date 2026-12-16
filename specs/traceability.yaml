@@ -23,7 +23,9 @@ requirements:
     status: in-progress
     modules:
       - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/plugin.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
     tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_inv_002_pg_monitor_login_is_not_flagged
       - tests/integration/test_postgresql_plugin.py::test_fr_inv_002_privilege_check_reports_version_and_grants
   FR-INV-003:
     title: "Group instances by environment, team, app and tag"
@@ -81,6 +83,7 @@ requirements:
       - src/dbsentinel/domain/status.py
     tests:
       - tests/unit/test_collection.py::test_fr_col_003_three_failures_mark_down
+      - tests/unit/test_collection_service.py::test_fr_col_012_failed_health_counts_toward_down_and_reconnects
   FR-COL-004:
     title: "Limit load on monitored databases"
     priority: M
@@ -91,6 +94,7 @@ requirements:
       - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/plugin.py
     tests:
       - tests/contract/test_engine_plugin.py::test_fr_col_004_postgres_probes_read_only_statistics_views
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_004_session_is_read_only_with_statement_timeout
   FR-COL-005:
     title: "Report collector health"
     priority: S
@@ -100,6 +104,121 @@ requirements:
       - src/dbsentinel/api/routers/health.py
     tests:
       - tests/unit/test_api_and_auth.py::test_fr_col_005_health_endpoints
+  FR-COL-006:
+    title: "Store samples and snapshots in the agent store"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - src/dbsentinel/storage/pg_store.py
+      - src/dbsentinel/storage/metric_store.py
+      - src/dbsentinel/storage/migrations/0001_init.sql
+      - src/dbsentinel/storage/migrations/0002_timescale.sql
+      - src/dbsentinel/collectors/service.py
+    tests:
+      - tests/integration/test_metric_store.py::test_fr_col_006_migrations_are_recorded_and_idempotent
+      - tests/integration/test_metric_store.py::test_fr_col_006_samples_and_snapshots_round_trip
+      - tests/unit/test_collection_service.py::test_fr_col_006_counter_rate_written_beside_raw_value
+      - tests/unit/test_collection_service.py::test_fr_col_006_latest_ignores_labelled_samples
+  FR-COL-007:
+    title: "Connections and sessions"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_007_longest_transaction_is_seen
+      - tests/unit/test_postgresql_probes.py::test_fr_col_007_connections_include_longest_transaction
+  FR-COL-008:
+    title: "Locks"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_008_real_blocking_chain
+      - tests/unit/test_postgresql_probes.py::test_fr_col_008_blocking_chain_snapshot
+      - tests/unit/test_postgresql_probes.py::test_fr_col_008_no_lock_waits_skips_blocking_pids
+  FR-COL-009:
+    title: "Replication"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_009_primary_without_replicas
+      - tests/unit/test_postgresql_probes.py::test_fr_col_009_primary_reports_each_replica
+      - tests/unit/test_postgresql_probes.py::test_fr_col_009_standby_lag_and_state
+  FR-COL-010:
+    title: "Slow queries"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_010_missing_extension_is_a_gap_in_a_fresh_database
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_010_slow_queries_from_pg_stat_statements
+      - tests/unit/test_postgresql_probes.py::test_fr_col_010_missing_extension_is_a_capability_gap
+      - tests/unit/test_postgresql_probes.py::test_fr_col_010_query_text_left_out_when_disabled
+      - tests/unit/test_postgresql_probes.py::test_fr_col_010_slow_queries_percentiles_and_top_queries
+      - tests/unit/test_postgresql_probes.py::test_fr_col_010_weighted_percentile
+  FR-COL-011:
+    title: "Table bloat and maintenance"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_011_dead_rows_bloat_and_unused_index
+      - tests/unit/test_postgresql_probes.py::test_fr_col_011_bloat_dead_rows_vacuum_age_and_unused_indexes
+  FR-COL-012:
+    title: "Run collection for registered instances"
+    priority: M
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - src/dbsentinel/collectors/service.py
+      - src/dbsentinel/core/secrets.py
+      - src/dbsentinel/api/main.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_012_service_collects_every_group_from_postgres
+      - tests/unit/test_collection_service.py::test_fr_col_012_aws_secrets_manager_resolves_and_caches
+      - tests/unit/test_collection_service.py::test_fr_col_012_capability_gap_is_recorded_not_failed
+      - tests/unit/test_collection_service.py::test_fr_col_012_collects_registered_instances_on_one_connection
+      - tests/unit/test_collection_service.py::test_fr_col_012_disabled_instance_stops_collecting
+      - tests/unit/test_collection_service.py::test_fr_col_012_failed_health_counts_toward_down_and_reconnects
+  FR-COL-013:
+    title: "Database activity"
+    priority: S
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_013_activity_counters_and_ratios
+      - tests/unit/test_postgresql_probes.py::test_fr_col_013_activity_counters_and_interval_ratios
+  FR-COL-014:
+    title: "Capacity"
+    priority: S
+    spec: specs/features/008-postgresql-collector.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_014_capacity
+      - tests/unit/test_postgresql_probes.py::test_fr_col_014_capacity
   FR-HLT-001:
     title: "Compute a status (green, amber, red, unknown) per instance from rules"
     priority: M

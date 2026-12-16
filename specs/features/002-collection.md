@@ -20,10 +20,11 @@ Priority: M = must for MVP, S = should, C = could.
 
 ## Tasks
 
-- [ ] Wire CollectionScheduler to the instance registry and plugin registry
-- [ ] Write samples to the TimescaleDB store; compute counter rates at write time
-- [ ] Track consecutive health failures and raise an availability alert (FR-COL-003)
-- [ ] Expose per-instance collector lag on GET /health/collector (FR-COL-005)
+- [x] Wire CollectionScheduler to the instance registry and plugin registry (FR-COL-012, [PostgreSQL collector](008-postgresql-collector.md))
+- [x] Write samples to the TimescaleDB store; compute counter rates at write time (FR-COL-006)
+- [x] Track consecutive health failures and mark the instance down (FR-COL-003)
+- [ ] Raise an availability alert when an instance goes down (needs FR-ALR-002)
+- [x] Expose per-instance collector lag on GET /health/collector (FR-COL-005; the service records the last cycle)
 - [ ] Lease table so several workers split instances by network zone (Phase 3)
 
 ## Out of scope

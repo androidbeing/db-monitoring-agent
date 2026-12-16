@@ -9,7 +9,7 @@ from dbsentinel.core.config import Settings
 from dbsentinel.domain.models import Role, utcnow
 from dbsentinel.plugins.registry import PluginRegistry
 from dbsentinel.storage.instance_repo import InstanceRepository
-from dbsentinel.storage.metric_store import InMemoryMetricStore
+from dbsentinel.storage.metric_store import InMemoryMetricStore, MetricStore
 
 
 @dataclass
@@ -24,7 +24,7 @@ class User:
 class AppState:
     settings: Settings
     instances: InstanceRepository = field(default_factory=InstanceRepository)
-    metrics: InMemoryMetricStore = field(default_factory=InMemoryMetricStore)
+    metrics: MetricStore = field(default_factory=InMemoryMetricStore)
     plugins: PluginRegistry = field(default_factory=PluginRegistry)
     users: dict[str, User] = field(default_factory=dict)
     collector_last_run: dict[str, datetime] = field(default_factory=dict)

@@ -1,7 +1,7 @@
 """Metric storage behind one interface (ADR 0002).
 
-The default backend is PostgreSQL 18 with TimescaleDB (schema in storage/migrations).
-InMemoryMetricStore backs dev runs and unit tests until the Timescale store lands.
+The default backend is PostgreSQL 18 with TimescaleDB (storage/pg_store.py, schema in
+storage/migrations). InMemoryMetricStore backs dev runs and unit tests.
 """
 
 from __future__ import annotations
@@ -23,7 +23,12 @@ class MetricStore(Protocol):
         self, instance_id: UUID, metrics: list[str], start: datetime, end: datetime
     ) -> list[Sample]: ...
 
-    async def latest(self, instance_id: UUID) -> dict[str, float]: ...
+    async def latest(self, instance_id: UUID) -> dict[str, float]:
+        """Newest instance-level value per metric. Labelled samples (per table, per replica)
+        are left out, so they never stand in for the instance-level figure (FR-COL-006)."""
+        ...
+
+    async def latest_snapshot(self, instance_id: UUID, kind: str) -> Snapshot | None: ...
 
 
 class InMemoryMetricStore:
@@ -48,9 +53,15 @@ class InMemoryMetricStore:
     async def latest(self, instance_id: UUID) -> dict[str, float]:
         out: dict[str, tuple[datetime, float]] = {}
         for s in self._samples[instance_id]:
+            if s.labels:
+                continue
             if s.metric not in out or s.time >= out[s.metric][0]:
                 out[s.metric] = (s.time, s.value)
         return {k: v for k, (_, v) in out.items()}
+
+    async def latest_snapshot(self, instance_id: UUID, kind: str) -> Snapshot | None:
+        found = [s for s in self._snapshots[instance_id] if s.kind == kind]
+        return max(found, key=lambda s: s.time) if found else None
 
 
 class CounterRate:
@@ -60,10 +71,17 @@ class CounterRate:
     """
 
     def __init__(self) -> None:
-        self._last: dict[tuple[UUID, str], tuple[datetime, float]] = {}
+        self._last: dict[tuple[UUID, str, frozenset[tuple[str, str]]], tuple[datetime, float]] = {}
 
-    def rate(self, instance_id: UUID, metric: str, time: datetime, value: float) -> float | None:
-        key = (instance_id, metric)
+    def rate(
+        self,
+        instance_id: UUID,
+        metric: str,
+        time: datetime,
+        value: float,
+        labels: dict[str, str] | None = None,
+    ) -> float | None:
+        key = (instance_id, metric, frozenset((labels or {}).items()))
         prev = self._last.get(key)
         self._last[key] = (time, value)
         if prev is None:

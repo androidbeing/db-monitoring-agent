@@ -40,8 +40,6 @@ async def test_env_secret_provider_reads_named_variable(monkeypatch: pytest.Monk
     assert "postgresql" not in repr(secret)
     with pytest.raises(SecretNotFoundError):
         await resolver.resolve("env:NOT_SET_ANYWHERE")
-    with pytest.raises(NotImplementedError):
-        await resolver.resolve("aws:dbsentinel/example")
 
 
 def test_retention_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:

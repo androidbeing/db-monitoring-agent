@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from dbsentinel.plugins.protocols import EnginePlugin, Probe
@@ -34,14 +36,23 @@ def test_registry_rejects_objects_that_are_not_plugins() -> None:
         PluginRegistry().register(object())  # type: ignore[arg-type]
 
 
+WRITE_WORDS = re.compile(
+    r"\b(insert|update|delete|merge|alter|create|drop|truncate|grant|revoke|copy|vacuum|analyze"
+    r"|set|reset|lock|call|do|pg_terminate_backend|pg_cancel_backend|pg_stat_reset\w*"
+    r"|pg_reload_conf|pg_sleep)\b"
+)
+
+
 @pytest.mark.fr("FR-COL-004")
 def test_fr_col_004_postgres_probes_read_only_statistics_views() -> None:
     from dbsentinel.core.config import CollectionDefaults
-    from dbsentinel_postgresql import plugin as pg
+    from dbsentinel_postgresql import sql
 
     assert CollectionDefaults().max_connections_per_instance == 1
-    for sql in (pg.CONNECTIONS_SQL, pg._WRITE_ROLE_ATTRS_SQL):
-        lowered = sql.lower()
-        assert lowered.lstrip().startswith("select")
-        for verb in ("insert", "update", "delete", "alter", "create", "drop", "truncate"):
-            assert f" {verb} " not in f" {lowered} "
+    assert len(sql.ALL_QUERIES) >= 15, "every query the plugin runs is listed in sql.py"
+    for name, query in sql.ALL_QUERIES.items():
+        lowered = " ".join(query.lower().split())
+        assert lowered.startswith("select"), name
+        assert ";" not in lowered, f"{name} must be a single statement"
+        found = WRITE_WORDS.search(lowered)
+        assert found is None, f"{name} contains {found.group(0) if found else ''!r}"

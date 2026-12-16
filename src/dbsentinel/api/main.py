@@ -6,7 +6,7 @@ Run with `dbsentinel-api` or `uvicorn --factory dbsentinel.api.main:create_app`.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,8 +15,11 @@ from fastapi.responses import JSONResponse
 from dbsentinel import __version__
 from dbsentinel.api.routers import auth, health, instances, plugins
 from dbsentinel.api.state import AppState, User
+from dbsentinel.collectors.scheduler import CollectionScheduler
+from dbsentinel.collectors.service import CollectionService
 from dbsentinel.core.config import Settings, get_settings
 from dbsentinel.core.logging import configure_logging
+from dbsentinel.core.secrets import build_resolver
 from dbsentinel.core.security import hash_password
 from dbsentinel.domain.models import Role
 
@@ -43,7 +46,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
-        yield
+        async with AsyncExitStack() as stack:
+            if settings.metric_store == "postgres":
+                from dbsentinel.storage.pg_store import PostgresMetricStore
+
+                store = await PostgresMetricStore.connect(settings.store_dsn)
+                stack.push_async_callback(store.close)
+                state.metrics = store
+            if settings.collector_enabled:
+                service = CollectionService(
+                    state.instances,
+                    state.plugins,
+                    build_resolver(settings.secrets_provider, settings.aws_region),
+                    state.metrics,
+                    settings.collection,
+                    settings.retention,
+                    scheduler=CollectionScheduler(settings.collection),
+                    last_run=state.collector_last_run,
+                )
+                service.start()
+                stack.push_async_callback(service.shutdown)
+            yield
 
     app = FastAPI(
         title="DB Sentinel API",

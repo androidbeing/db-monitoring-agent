@@ -36,8 +36,13 @@ class CollectionDefaults(BaseModel):
     capacity_interval_s: int = 900
     inventory_interval_s: int = 21600
     probe_timeout_s: float = 5.0
+    connect_timeout_s: float = 10.0
     down_after_failures: int = 3
     max_connections_per_instance: int = 1
+    slow_query_threshold_ms: float = Field(default=1000.0, gt=0, description="FR-COL-010")
+    sync_interval_s: int = Field(
+        default=30, ge=5, description="How often new or disabled instances are picked up"
+    )
 
 
 class SmtpSettings(BaseModel):
@@ -75,6 +80,12 @@ class Settings(BaseSettings):
     bootstrap_admin_password: SecretStr | None = None
 
     store_dsn: str = "postgresql://dbsentinel:dbsentinel@localhost:5432/dbsentinel"
+    metric_store: Literal["memory", "postgres"] = Field(
+        "memory", description="postgres writes to the agent store at store_dsn (FR-COL-006)"
+    )
+    collector_enabled: bool = Field(
+        True, description="Run the scheduler and collectors in the API process (dev mode)"
+    )
     secrets_provider: Literal["env", "aws"] = "env"
     aws_region: str | None = None
 

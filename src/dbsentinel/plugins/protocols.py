@@ -6,6 +6,7 @@ implements EnginePlugin and registers under the "dbsentinel.engines" entry point
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
@@ -31,6 +32,7 @@ class MetricDef:
     unit: str
     kind: str  # gauge, counter, list
     source: str  # engine view or function the value comes from
+    rate_metric: str | None = None  # counters: the per-second rate written beside the raw value
 
 
 @dataclass
@@ -51,6 +53,15 @@ class ProbeContext:
     instance_id: UUID
     now: datetime
     statement_timeout_s: float
+    # Per-instance collection options, for example slow_query_threshold_ms and store_query_text.
+    options: Mapping[str, Any] = field(default_factory=dict)
+
+
+class CapabilityGap(Exception):  # noqa: N818 - it reports a gap, not a failure
+    """Raised by a probe whose optional extension or permission is missing (Rules for plugins).
+
+    The collector records it on the instance as a capability gap, not as a failed probe.
+    """
 
 
 @dataclass(frozen=True)

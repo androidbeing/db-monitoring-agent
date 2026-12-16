@@ -70,7 +70,7 @@ packages = ["dbsentinel", "dbsentinel_postgresql"]
 mypy_path = ["src", "plugins/dbsentinel-postgresql/src"]
 
 [[tool.mypy.overrides]]
-module = ["asyncpg", "asyncpg.*", "apscheduler", "apscheduler.*"]
+module = ["asyncpg", "asyncpg.*", "apscheduler", "apscheduler.*", "boto3", "boto3.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
