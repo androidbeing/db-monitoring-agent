@@ -1,0 +1,341 @@
+# Requirement ID -> spec, priority, status, code and tests.
+# Checked in CI by scripts/check_traceability.py. Status: planned, in-progress, done.
+# Mark a requirement done only when its acceptance criteria pass; see CONTRIBUTING.md.
+
+requirements:
+  FR-INV-001:
+    title: "Register a database instance with engine, host, port, database name, environment, owning team, tags and linked apps"
+    priority: M
+    spec: specs/features/001-inventory.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/api/routers/instances.py
+      - src/dbsentinel/storage/instance_repo.py
+    tests:
+      - tests/unit/test_inventory.py::test_fr_inv_001_missing_fields_return_422
+      - tests/unit/test_inventory.py::test_fr_inv_001_only_admin_registers
+      - tests/unit/test_inventory.py::test_fr_inv_001_register_returns_201_and_lists
+      - tests/unit/test_inventory.py::test_fr_inv_001_rejects_inline_dsn_as_credential_ref
+  FR-INV-002:
+    title: "Test a connection and check privileges before saving"
+    priority: M
+    spec: specs/features/001-inventory.md
+    status: in-progress
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/plugin.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_inv_002_privilege_check_reports_version_and_grants
+  FR-INV-003:
+    title: "Group instances by environment, team, app and tag"
+    priority: M
+    spec: specs/features/001-inventory.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/storage/instance_repo.py
+    tests:
+      - tests/unit/test_inventory.py::test_fr_inv_003_filters_combine_with_and
+  FR-INV-004:
+    title: "Disable or remove an instance without losing history"
+    priority: S
+    spec: specs/features/001-inventory.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/storage/instance_repo.py
+      - src/dbsentinel/collectors/scheduler.py
+    tests:
+      - tests/unit/test_inventory.py::test_fr_inv_004_disable_keeps_the_record
+  FR-INV-005:
+    title: "Import instances in bulk from YAML or CSV"
+    priority: C
+    spec: specs/features/001-inventory.md
+    status: planned
+    modules: []
+    tests: []
+  FR-COL-001:
+    title: "Collect metrics per instance on a schedule per metric group"
+    priority: M
+    spec: specs/features/002-collection.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/collectors/scheduler.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_001_health_and_connection_probes_collect
+      - tests/unit/test_collection.py::test_fr_col_001_default_intervals_and_overrides
+  FR-COL-002:
+    title: "Bound every probe with a timeout and statement timeout"
+    priority: M
+    spec: specs/features/002-collection.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/collectors/runner.py
+    tests:
+      - tests/unit/test_collection.py::test_fr_col_002_probe_error_is_a_failed_sample
+      - tests/unit/test_collection.py::test_fr_col_002_slow_instance_does_not_block_others
+      - tests/unit/test_collection.py::test_fr_col_002_timeout_cancels_probe
+  FR-COL-003:
+    title: "Mark an instance down when it cannot be reached"
+    priority: M
+    spec: specs/features/002-collection.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/domain/status.py
+    tests:
+      - tests/unit/test_collection.py::test_fr_col_003_three_failures_mark_down
+  FR-COL-004:
+    title: "Limit load on monitored databases"
+    priority: M
+    spec: specs/features/002-collection.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/core/config.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/plugin.py
+    tests:
+      - tests/contract/test_engine_plugin.py::test_fr_col_004_postgres_probes_read_only_statistics_views
+  FR-COL-005:
+    title: "Report collector health"
+    priority: S
+    spec: specs/features/002-collection.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/api/routers/health.py
+    tests:
+      - tests/unit/test_api_and_auth.py::test_fr_col_005_health_endpoints
+  FR-HLT-001:
+    title: "Compute a status (green, amber, red, unknown) per instance from rules"
+    priority: M
+    spec: specs/features/003-health-status.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/domain/status.py
+    tests:
+      - tests/unit/test_health_status.py::test_fr_hlt_001_status_and_reasons
+      - tests/unit/test_health_status.py::test_fr_hlt_001_status_endpoint_uses_latest_samples
+  FR-HLT-002:
+    title: "Compute a health score from 0 to 100"
+    priority: S
+    spec: specs/features/003-health-status.md
+    status: planned
+    modules: []
+    tests: []
+  FR-ALR-001:
+    title: "Define threshold rules per metric with warning and critical levels and a duration"
+    priority: M
+    spec: specs/features/004-alerting.md
+    status: planned
+    modules: []
+    tests: []
+  FR-ALR-002:
+    title: "Alert lifecycle: firing, acknowledged, silenced, resolved"
+    priority: M
+    spec: specs/features/004-alerting.md
+    status: planned
+    modules: []
+    tests: []
+  FR-ALR-003:
+    title: "Deduplicate and rate limit notifications"
+    priority: M
+    spec: specs/features/004-alerting.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/notify/dedup.py
+    tests:
+      - tests/unit/test_alerting.py::test_fr_alr_003_resolve_resets_the_window
+      - tests/unit/test_alerting.py::test_fr_alr_003_same_key_notifies_once_per_15_minutes
+  FR-ALR-004:
+    title: "Route notifications through pluggable channels"
+    priority: M
+    spec: specs/features/004-alerting.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/notify/channels.py
+    tests:
+      - tests/unit/test_alerting.py::test_fr_alr_004_email_message_is_built_for_smtp
+  FR-ALR-005:
+    title: "Maintenance windows"
+    priority: S
+    spec: specs/features/004-alerting.md
+    status: planned
+    modules: []
+    tests: []
+  FR-AGT-001:
+    title: "Detect anomalies against a learned baseline"
+    priority: S
+    spec: specs/features/005-agent.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/agent/anomaly.py
+    tests:
+      - tests/unit/test_agent.py::test_fr_agt_001_flags_three_consecutive_outliers
+      - tests/unit/test_agent.py::test_fr_agt_001_needs_seven_days_before_it_fires
+  FR-AGT-002:
+    title: "Generate recommendations from rule packs per engine"
+    priority: S
+    spec: specs/features/005-agent.md
+    status: planned
+    modules: []
+    tests: []
+  FR-AGT-003:
+    title: "Correlate related signals into one incident"
+    priority: C
+    spec: specs/features/005-agent.md
+    status: planned
+    modules: []
+    tests: []
+  FR-AGT-004:
+    title: "Optional LLM summaries"
+    priority: C
+    spec: specs/features/005-agent.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/agent/llm.py
+    tests:
+      - tests/unit/test_agent.py::test_fr_agt_004_disabled_means_no_model
+      - tests/unit/test_agent.py::test_fr_agt_004_enabled_uses_gemini_only
+      - tests/unit/test_agent.py::test_fr_agt_004_prompt_context_has_no_query_literals
+  FR-AGT-005:
+    title: "Ask the agent in natural language"
+    priority: C
+    spec: specs/features/005-agent.md
+    status: planned
+    modules: []
+    tests: []
+  FR-UI-001:
+    title: "Fleet overview"
+    priority: M
+    spec: specs/features/006-dashboard.md
+    status: in-progress
+    modules:
+      - dashboard/pages/1_Fleet.py
+    tests: []
+  FR-UI-002:
+    title: "Instance detail"
+    priority: M
+    spec: specs/features/006-dashboard.md
+    status: planned
+    modules: []
+    tests: []
+  FR-UI-003:
+    title: "Alerts and recommendations views"
+    priority: M
+    spec: specs/features/006-dashboard.md
+    status: planned
+    modules: []
+    tests: []
+  FR-UI-004:
+    title: "Admin pages"
+    priority: S
+    spec: specs/features/006-dashboard.md
+    status: planned
+    modules: []
+    tests: []
+  FR-API-001:
+    title: "Every dashboard feature is available through the REST API"
+    priority: M
+    spec: specs/features/007-api-and-reporting.md
+    status: in-progress
+    modules:
+      - src/dbsentinel/api/main.py
+    tests:
+      - tests/unit/test_api_and_auth.py::test_fr_api_001_openapi_schema_is_published
+  FR-API-002:
+    title: "Export metrics"
+    priority: S
+    spec: specs/features/007-api-and-reporting.md
+    status: planned
+    modules: []
+    tests: []
+  FR-RPT-001:
+    title: "Weekly digest per team"
+    priority: C
+    spec: specs/features/007-api-and-reporting.md
+    status: planned
+    modules: []
+    tests: []
+  NFR-001:
+    title: "Overhead on monitored DBs: Collection adds under 1% CPU and at most 1 connection per instance per worker"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-002:
+    title: "Scale: One standard deployment handles 500 instances at default intervals; workers scale horizontally"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-003:
+    title: "Freshness: Health status is at most 90 s old for 99% of instances"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-004:
+    title: "Alert latency: A threshold breach notifies within 2 min of the condition's duration ending"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-005:
+    title: "API performance: p95 under 300 ms for status and list endpoints; under 1 s for 24 h metric queries"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-006:
+    title: "Dashboard: Fleet page renders in under 3 s for 500 instances"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-007:
+    title: "Availability of the agent: 99.5% monthly for API and alerting; a worker crash loses at most one cycle"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-008:
+    title: "Isolation: One slow or unreachable instance never delays others"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: in-progress
+    modules: []
+    tests:
+      - tests/unit/test_collection.py::test_fr_col_002_slow_instance_does_not_block_others
+  NFR-009:
+    title: "Security: No secrets in logs, API responses or the repo"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: in-progress
+    modules:
+      - src/dbsentinel/core/logging.py
+    tests:
+      - tests/unit/test_security_and_config.py::test_nfr_009_processor_masks_sensitive_fields
+      - tests/unit/test_security_and_config.py::test_nfr_009_redacts_dsn_and_key_values
+  NFR-010:
+    title: "Maintainability: 85% line coverage on core; every FR has at least one test that names it"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-011:
+    title: "Portability: Runs from one Docker image on any Linux host or Kubernetes"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []
+  NFR-012:
+    title: "Self-observability: The agent exports its own metrics, logs and traces"
+    priority: M
+    spec: specs/000-product-spec.md#non-functional-requirements
+    status: planned
+    modules: []
+    tests: []

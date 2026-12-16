@@ -1,0 +1,19 @@
+[project]
+name = "dbsentinel-postgresql"
+version = "0.1.0"
+description = "PostgreSQL 18 engine plugin for DB Sentinel."
+requires-python = ">=3.12"
+dependencies = ["dbsentinel", "asyncpg>=0.29"]
+
+[project.entry-points."dbsentinel.engines"]
+postgresql = "dbsentinel_postgresql.plugin:PostgresPlugin"
+
+[tool.uv.sources]
+dbsentinel = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dbsentinel_postgresql"]

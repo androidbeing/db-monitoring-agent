@@ -1,0 +1,13 @@
+# Secret scanning config. Real secrets never belong in this repo (ADR 0008).
+# These paths hold only documented dev placeholders, so they are allowlisted.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dev placeholders"
+paths = [
+  '''^\.env\.example$''',
+  '''^docker-compose\.yml$''',
+  '''^scripts/sample-pg-init\.sql$''',
+  '''^tests/''',
+]

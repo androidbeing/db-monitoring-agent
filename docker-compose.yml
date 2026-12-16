@@ -1,0 +1,55 @@
+# Local development stack. Every credential here is a dev placeholder.
+services:
+  store:
+    # Agent store: PostgreSQL 18 with TimescaleDB (ADR 0002)
+    image: timescale/timescaledb:2.32.3-pg18
+    environment:
+      POSTGRES_USER: dbsentinel
+      POSTGRES_PASSWORD: dbsentinel
+      POSTGRES_DB: dbsentinel
+    ports: ["5432:5432"]
+    volumes:
+      - store-data:/var/lib/postgresql
+      - ./src/dbsentinel/storage/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbsentinel"]
+      interval: 5s
+      retries: 10
+
+  sample-pg:
+    # A monitored database to point the agent at, with a pg_monitor login
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sample
+    ports: ["5433:5432"]
+    volumes:
+      - ./scripts/sample-pg-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  mailpit:
+    # Catches alert emails locally; web UI on http://localhost:8025
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DBSENTINEL_STORE_DSN: postgresql://dbsentinel:dbsentinel@store:5432/dbsentinel
+      DBSENTINEL_SMTP__HOST: mailpit
+      SAMPLE_PG_DSN: postgresql://monitor:monitor@sample-pg:5432/sample
+    ports: ["8000:8000"]
+    depends_on:
+      store: { condition: service_healthy }
+
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0"]
+    environment:
+      DBSENTINEL_API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on: [api]
+
+volumes:
+  store-data:
