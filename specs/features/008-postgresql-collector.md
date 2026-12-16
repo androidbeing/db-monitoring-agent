@@ -48,7 +48,7 @@ cached for 5 minutes and never logged.
 - [x] Counter rates at write time with labels; reset makes a gap
 - [x] Collection service, wired into the API lifespan; AWS Secrets Manager provider
 - [x] Integration tests against PostgreSQL 18 in CI, store tests against TimescaleDB on PostgreSQL 18
-- [ ] Availability alert on FR-COL-003 (needs the alert lifecycle, FR-ALR-002)
+- [x] Availability alert on FR-COL-003 ([alert engine](009-alert-engine.md), FR-ALR-006)
 - [ ] Metrics and snapshot read endpoints for the dashboard (FR-UI-002)
 - [ ] Leases for several workers (Phase 3)
 

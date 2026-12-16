@@ -23,12 +23,18 @@ Priority: M = must for MVP, S = should, C = could.
 During the Phase 1 pilot, alerts for every PostgreSQL pilot database route to the Monitoring
 team, which also signs off on connecting each database (see the product spec's Decisions).
 
+## Refined by
+
+[Alert engine with email](009-alert-engine.md) gives the detailed acceptance criteria for
+FR-ALR-001 to FR-ALR-004 and adds FR-ALR-006 (availability alert), FR-ALR-007 (alert and rule API)
+and FR-ALR-008 (evaluation loop).
+
 ## Tasks
 
-- [ ] Threshold rules with warning and critical levels and a duration; most specific scope wins (FR-ALR-001)
-- [ ] Alert lifecycle with who and when on every change (FR-ALR-002)
-- [ ] Dedup and rate limiting are built; add flapping grouping (FR-ALR-003)
-- [ ] Route by team and severity to the SMTP email channel (FR-ALR-004)
+- [x] Threshold rules with warning and critical levels and a duration; most specific scope wins (FR-ALR-001)
+- [x] Alert lifecycle with who and when on every change (FR-ALR-002)
+- [x] Dedup and rate limiting, with flapping grouped by a flap window (FR-ALR-003)
+- [x] Route by team and severity to the SMTP email channel (FR-ALR-004)
 - [ ] Maintenance windows (FR-ALR-005)
 
 ## Out of scope

@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,6 +54,36 @@ class SmtpSettings(BaseModel):
     starttls: bool = False
 
 
+class AlertRoute(BaseModel):
+    """Who gets email for a team's alerts, by severity (FR-ALR-004)."""
+
+    team: str = Field(min_length=1)
+    recipients: list[str] = Field(min_length=1)
+    severities: list[Literal["warning", "critical"]] = ["warning", "critical"]
+
+    @field_validator("recipients")
+    @classmethod
+    def _looks_like_email(cls, value: list[str]) -> list[str]:
+        for address in value:
+            local, at, domain = address.partition("@")
+            if not (at and local and "." in domain) or " " in address:
+                raise ValueError(f"not an email address: {address!r}")
+        return value
+
+
+class AlertingSettings(BaseModel):
+    """Alert engine (spec: features/009, ADR 0013)."""
+
+    evaluation_interval_s: int = Field(default=60, ge=5, description="FR-ALR-008")
+    dedup_window_s: int = Field(default=900, ge=0, description="FR-ALR-003")
+    flap_window_s: int = Field(default=900, ge=0, description="FR-ALR-003")
+    default_rules: bool = Field(True, description="Seed the built-in rules (FR-ALR-006)")
+    routes: list[AlertRoute] = Field(default_factory=list)
+    default_recipients: list[str] = Field(
+        default_factory=list, description="Used when no route matches the team and severity"
+    )
+
+
 class LlmSettings(BaseModel):
     """Optional Gemini summaries. Off by default; Gemini is the only provider (ADR 0007)."""
 
@@ -94,6 +124,7 @@ class Settings(BaseSettings):
     retention: RetentionSettings = RetentionSettings()
     collection: CollectionDefaults = CollectionDefaults()
     smtp: SmtpSettings = SmtpSettings()
+    alerting: AlertingSettings = AlertingSettings()
     llm: LlmSettings = LlmSettings()
 
 
