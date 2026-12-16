@@ -18,6 +18,11 @@ As on-call, I get one email per real problem, routed to my team, and I can ackno
 
 Priority: M = must for MVP, S = should, C = could.
 
+## Pilot routing
+
+During the Phase 1 pilot, alerts for every PostgreSQL pilot database route to the Monitoring
+team, which also signs off on connecting each database (see the product spec's Decisions).
+
 ## Tasks
 
 - [ ] Threshold rules with warning and critical levels and a duration; most specific scope wins (FR-ALR-001)

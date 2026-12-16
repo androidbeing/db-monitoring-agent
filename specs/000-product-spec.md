@@ -500,8 +500,9 @@ These decisions were recorded on 2026-12-16 and override any earlier example in 
 | Language model | Gemini is the only provider: no small or local model and no AWS-hosted model. It is called with an API key kept in AWS Secrets Manager. Off by default. |
 | Retention and compliance | Retention periods and query-text storage are config options; the values in Data model are defaults. |
 | Pilot | The pilot runs on PostgreSQL in Phase 1. The SQL Server plugin follows in Phase 2. |
+| Pilot owners | The Monitoring team owns the PostgreSQL pilot databases: it receives their alerts and signs off on connecting each one. |
 | Repo visibility | Public GitHub repo, including this architecture. No real hostnames, credentials or company data go in it. |
 
 ### Still open
 
-- Which teams own the PostgreSQL databases in the pilot?
+- Nothing from the first round of questions. New ones go in `specs/open-questions.md`.
