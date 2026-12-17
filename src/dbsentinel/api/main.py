@@ -13,7 +13,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from dbsentinel import __version__
-from dbsentinel.api.routers import auth, health, instances, plugins
+from dbsentinel.agent.alerting import AlertEngine
+from dbsentinel.api.routers import alert_rules, alerts, auth, health, instances, plugins
 from dbsentinel.api.state import AppState, User
 from dbsentinel.collectors.scheduler import CollectionScheduler
 from dbsentinel.collectors.service import CollectionService
@@ -22,6 +23,7 @@ from dbsentinel.core.logging import configure_logging
 from dbsentinel.core.secrets import build_resolver
 from dbsentinel.core.security import hash_password
 from dbsentinel.domain.models import Role
+from dbsentinel.notify.channels import EmailChannel
 
 API_PREFIX = "/api/v1"
 
@@ -37,11 +39,21 @@ def _bootstrap_admin(state: AppState) -> None:
     )
 
 
+def _build_engine(state: AppState) -> AlertEngine:
+    s = state.settings
+    return AlertEngine(
+        state.alerts, state.instances, state.metrics, s.alerting, EmailChannel(s.smtp)
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     state = AppState(settings=settings)
     state.plugins.discover()
     _bootstrap_admin(state)
+    if settings.alerting.default_rules:
+        state.alerts.seed_builtin_rules()
+    state.alert_engine = _build_engine(state)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -53,7 +65,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 store = await PostgresMetricStore.connect(settings.store_dsn)
                 stack.push_async_callback(store.close)
                 state.metrics = store
+            engine = state.alert_engine
+            assert engine is not None
+            engine.metrics = state.metrics  # the store the lifespan settled on
             if settings.collector_enabled:
+                scheduler = CollectionScheduler(settings.collection)
                 service = CollectionService(
                     state.instances,
                     state.plugins,
@@ -61,8 +77,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     state.metrics,
                     settings.collection,
                     settings.retention,
-                    scheduler=CollectionScheduler(settings.collection),
+                    scheduler=scheduler,
                     last_run=state.collector_last_run,
+                    on_down=engine.on_instance_down,
+                )
+                scheduler.schedule_every(
+                    "alert-evaluation", settings.alerting.evaluation_interval_s, engine.evaluate_all
                 )
                 service.start()
                 stack.push_async_callback(service.shutdown)
@@ -97,7 +117,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers=exc.headers,
         )
 
-    for router in (health.router, auth.router, instances.router, plugins.router):
+    for router in (
+        health.router,
+        auth.router,
+        instances.router,
+        alert_rules.router,
+        alerts.router,
+        plugins.router,
+    ):
         app.include_router(router, prefix=API_PREFIX)
     return app
 

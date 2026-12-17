@@ -40,7 +40,7 @@ DownHandler = Callable[[Instance], Awaitable[None]]
 
 
 async def _log_down(instance: Instance) -> None:
-    # TODO(FR-COL-003, FR-ALR-002): raise an availability alert once the alert lifecycle lands.
+    # The API wires AlertEngine.on_instance_down here instead (FR-ALR-006).
     log.warning("instance_down", instance_id=str(instance.id), name=instance.name)
 
 

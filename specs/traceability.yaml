@@ -239,35 +239,60 @@ requirements:
   FR-ALR-001:
     title: "Define threshold rules per metric with warning and critical levels and a duration"
     priority: M
-    spec: specs/features/004-alerting.md
-    status: planned
-    modules: []
-    tests: []
+    spec: specs/features/009-alert-engine.md
+    status: done
+    modules:
+      - src/dbsentinel/domain/alerts.py
+      - src/dbsentinel/storage/alert_repo.py
+      - src/dbsentinel/agent/alerting.py
+    tests:
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_a_dip_restarts_the_duration
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_duplicate_scope_and_metric_is_refused
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_fires_only_after_the_full_duration
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_missing_value_changes_nothing
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_most_specific_rule_wins
+      - tests/unit/test_alert_engine.py::test_fr_alr_001_rule_validation
   FR-ALR-002:
     title: "Alert lifecycle: firing, acknowledged, silenced, resolved"
     priority: M
-    spec: specs/features/004-alerting.md
-    status: planned
-    modules: []
-    tests: []
+    spec: specs/features/009-alert-engine.md
+    status: done
+    modules:
+      - src/dbsentinel/domain/alerts.py
+      - src/dbsentinel/agent/alerting.py
+    tests:
+      - tests/unit/test_alert_engine.py::test_fr_alr_002_ack_and_silence_record_who_and_when
+      - tests/unit/test_alert_engine.py::test_fr_alr_002_escalate_downgrade_and_resolve_are_recorded
+      - tests/unit/test_alert_engine.py::test_fr_alr_002_resolved_alert_cannot_be_acknowledged
+      - tests/unit/test_alert_engine.py::test_fr_alr_002_silence_ends_and_alert_fires_again
   FR-ALR-003:
     title: "Deduplicate and rate limit notifications"
     priority: M
-    spec: specs/features/004-alerting.md
-    status: in-progress
+    spec: specs/features/009-alert-engine.md
+    status: done
     modules:
+      - src/dbsentinel/agent/alerting.py
       - src/dbsentinel/notify/dedup.py
     tests:
+      - tests/unit/test_alert_engine.py::test_fr_alr_003_flapping_reopens_and_stays_quiet
+      - tests/unit/test_alert_engine.py::test_fr_alr_003_new_firing_after_flap_window_is_a_new_alert
+      - tests/unit/test_alert_engine.py::test_fr_alr_003_one_email_while_firing_and_one_on_escalation
       - tests/unit/test_alerting.py::test_fr_alr_003_resolve_resets_the_window
       - tests/unit/test_alerting.py::test_fr_alr_003_same_key_notifies_once_per_15_minutes
   FR-ALR-004:
     title: "Route notifications through pluggable channels"
     priority: M
-    spec: specs/features/004-alerting.md
-    status: in-progress
+    spec: specs/features/009-alert-engine.md
+    status: done
     modules:
+      - src/dbsentinel/notify/router.py
       - src/dbsentinel/notify/channels.py
+      - src/dbsentinel/core/config.py
     tests:
+      - tests/unit/test_alert_api.py::test_fr_alr_004_email_channel_sends_over_smtp
+      - tests/unit/test_alert_engine.py::test_fr_alr_004_email_content_and_no_route
+      - tests/unit/test_alert_engine.py::test_fr_alr_004_failed_send_is_retried_without_smtp_details
+      - tests/unit/test_alert_engine.py::test_fr_alr_004_routes_by_team_and_severity
       - tests/unit/test_alerting.py::test_fr_alr_004_email_message_is_built_for_smtp
   FR-ALR-005:
     title: "Maintenance windows"
@@ -276,6 +301,44 @@ requirements:
     status: planned
     modules: []
     tests: []
+  FR-ALR-006:
+    title: "Availability alert"
+    priority: M
+    spec: specs/features/009-alert-engine.md
+    status: done
+    modules:
+      - src/dbsentinel/storage/alert_repo.py
+      - src/dbsentinel/agent/alerting.py
+      - src/dbsentinel/collectors/service.py
+      - src/dbsentinel/api/main.py
+    tests:
+      - tests/unit/test_alert_api.py::test_fr_alr_006_collector_down_opens_alert_in_the_same_cycle
+      - tests/unit/test_alert_api.py::test_fr_alr_006_instance_down_rule_cannot_be_disabled
+      - tests/unit/test_alert_engine.py::test_fr_alr_006_down_instance_alerts_at_once_and_skips_stale_rules
+      - tests/unit/test_alert_engine.py::test_fr_alr_006_instance_down_rule_is_built_in
+  FR-ALR-007:
+    title: "Alert and rule API"
+    priority: M
+    spec: specs/features/009-alert-engine.md
+    status: done
+    modules:
+      - src/dbsentinel/api/routers/alerts.py
+      - src/dbsentinel/api/routers/alert_rules.py
+    tests:
+      - tests/unit/test_alert_api.py::test_fr_alr_007_list_ack_and_silence_alerts
+      - tests/unit/test_alert_api.py::test_fr_alr_007_rules_list_create_and_patch_by_role
+  FR-ALR-008:
+    title: "Evaluation loop"
+    priority: M
+    spec: specs/features/009-alert-engine.md
+    status: done
+    modules:
+      - src/dbsentinel/agent/alerting.py
+      - src/dbsentinel/api/main.py
+    tests:
+      - tests/unit/test_alert_engine.py::test_fr_alr_008_disabled_rule_or_instance_resolves_its_alerts
+      - tests/unit/test_alert_engine.py::test_fr_alr_008_more_specific_rule_replaces_open_alert
+      - tests/unit/test_alert_engine.py::test_fr_alr_008_one_failing_instance_does_not_stop_the_others
   FR-AGT-001:
     title: "Detect anomalies against a learned baseline"
     priority: S
@@ -395,9 +458,11 @@ requirements:
     title: "Alert latency: A threshold breach notifies within 2 min of the condition's duration ending"
     priority: M
     spec: specs/000-product-spec.md#non-functional-requirements
-    status: planned
-    modules: []
-    tests: []
+    status: done
+    modules:
+      - src/dbsentinel/agent/alerting.py
+    tests:
+      - tests/unit/test_alert_engine.py::test_nfr_004_breach_notifies_within_one_interval_of_its_duration
   NFR-005:
     title: "API performance: p95 under 300 ms for status and list endpoints; under 1 s for 24 h metric queries"
     priority: M

@@ -264,6 +264,245 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/alert-rules:
+    get:
+      tags:
+      - alerts
+      summary: List Rules
+      operationId: list_rules_api_v1_alert_rules_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/AlertRule'
+                type: array
+                title: Response List Rules Api V1 Alert Rules Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - alerts
+      summary: Create Rule
+      operationId: create_rule_api_v1_alert_rules_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/alert-rules/{rule_id}:
+    patch:
+      tags:
+      - alerts
+      summary: Update Rule
+      operationId: update_rule_api_v1_alert_rules__rule_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRulePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/alerts:
+    get:
+      tags:
+      - alerts
+      summary: List Alerts
+      operationId: list_alerts_api_v1_alerts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/AlertState'
+          - type: 'null'
+          title: State
+      - name: severity
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Severity'
+          - type: 'null'
+          title: Severity
+      - name: instance_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Instance Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 500
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Alert'
+                title: Response List Alerts Api V1 Alerts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/alerts/{alert_id}:
+    get:
+      tags:
+      - alerts
+      summary: Get Alert
+      operationId: get_alert_api_v1_alerts__alert_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertWithHistory'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/alerts/{alert_id}/ack:
+    post:
+      tags:
+      - alerts
+      summary: Acknowledge Alert
+      operationId: acknowledge_alert_api_v1_alerts__alert_id__ack_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AckRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/alerts/{alert_id}/silence:
+    post:
+      tags:
+      - alerts
+      summary: Silence Alert
+      operationId: silence_alert_api_v1_alerts__alert_id__silence_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SilenceRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/plugins:
     get:
       tags:
@@ -285,6 +524,460 @@ paths:
       - HTTPBearer: []
 components:
   schemas:
+    AckRequest:
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          title: Note
+          default: ''
+      type: object
+      title: AckRequest
+    Alert:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        dedup_key:
+          type: string
+          title: Dedup Key
+        rule_id:
+          type: string
+          format: uuid
+          title: Rule Id
+        rule_name:
+          type: string
+          title: Rule Name
+        instance_id:
+          type: string
+          format: uuid
+          title: Instance Id
+        instance_name:
+          type: string
+          title: Instance Name
+        team:
+          type: string
+          title: Team
+        metric:
+          type: string
+          title: Metric
+        severity:
+          $ref: '#/components/schemas/Severity'
+        state:
+          $ref: '#/components/schemas/AlertState'
+          default: firing
+        value:
+          type: number
+          title: Value
+        threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Threshold
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        acked_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Acked By
+        acked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Acked At
+        silenced_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Silenced Until
+        resolved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Resolved At
+        flap_count:
+          type: integer
+          title: Flap Count
+          default: 0
+        last_notified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Notified At
+        notified_firing:
+          type: boolean
+          title: Notified Firing
+          default: false
+        notified_resolved:
+          type: boolean
+          title: Notified Resolved
+          default: false
+        pending_notification:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pending Notification
+          description: firing, escalated, unsilenced or resolved, until it is sent
+        notify_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notify Error
+        duration_s:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Duration S
+          readOnly: true
+      type: object
+      required:
+      - dedup_key
+      - rule_id
+      - rule_name
+      - instance_id
+      - instance_name
+      - team
+      - metric
+      - severity
+      - value
+      - threshold
+      - started_at
+      - updated_at
+      - duration_s
+      title: Alert
+    AlertEvent:
+      properties:
+        time:
+          type: string
+          format: date-time
+          title: Time
+        actor:
+          type: string
+          title: Actor
+        action:
+          type: string
+          title: Action
+        state:
+          $ref: '#/components/schemas/AlertState'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        note:
+          type: string
+          title: Note
+          default: ''
+      type: object
+      required:
+      - time
+      - actor
+      - action
+      - state
+      - severity
+      title: AlertEvent
+      description: 'One change in an alert''s life: who, when and what (FR-ALR-002).'
+    AlertRule:
+      properties:
+        operator:
+          $ref: '#/components/schemas/Operator'
+        warn:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Warn
+        crit:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Crit
+        for_s:
+          type: integer
+          maximum: 86400.0
+          minimum: 0.0
+          title: For S
+          default: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        metric:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: ^[a-z0-9_.]+$
+          title: Metric
+        scope:
+          $ref: '#/components/schemas/RuleScope'
+          default: global
+        target:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Target
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        id:
+          type: string
+          format: uuid
+          title: Id
+        builtin:
+          type: boolean
+          title: Builtin
+          default: false
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - operator
+      - name
+      - metric
+      title: AlertRule
+    AlertRuleCreate:
+      properties:
+        operator:
+          $ref: '#/components/schemas/Operator'
+        warn:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Warn
+        crit:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Crit
+        for_s:
+          type: integer
+          maximum: 86400.0
+          minimum: 0.0
+          title: For S
+          default: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        metric:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: ^[a-z0-9_.]+$
+          title: Metric
+        scope:
+          $ref: '#/components/schemas/RuleScope'
+          default: global
+        target:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Target
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - operator
+      - name
+      - metric
+      title: AlertRuleCreate
+      description: FR-ALR-001. target is "key=value" for a tag rule and an instance
+        id for an instance rule.
+    AlertRulePatch:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Name
+        operator:
+          anyOf:
+          - $ref: '#/components/schemas/Operator'
+          - type: 'null'
+        warn:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Warn
+        crit:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Crit
+        for_s:
+          anyOf:
+          - type: integer
+            maximum: 86400.0
+            minimum: 0.0
+          - type: 'null'
+          title: For S
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+      type: object
+      title: AlertRulePatch
+    AlertState:
+      type: string
+      enum:
+      - firing
+      - acknowledged
+      - silenced
+      - resolved
+      title: AlertState
+    AlertWithHistory:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        dedup_key:
+          type: string
+          title: Dedup Key
+        rule_id:
+          type: string
+          format: uuid
+          title: Rule Id
+        rule_name:
+          type: string
+          title: Rule Name
+        instance_id:
+          type: string
+          format: uuid
+          title: Instance Id
+        instance_name:
+          type: string
+          title: Instance Name
+        team:
+          type: string
+          title: Team
+        metric:
+          type: string
+          title: Metric
+        severity:
+          $ref: '#/components/schemas/Severity'
+        state:
+          $ref: '#/components/schemas/AlertState'
+          default: firing
+        value:
+          type: number
+          title: Value
+        threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Threshold
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        acked_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Acked By
+        acked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Acked At
+        silenced_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Silenced Until
+        resolved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Resolved At
+        flap_count:
+          type: integer
+          title: Flap Count
+          default: 0
+        last_notified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Notified At
+        notified_firing:
+          type: boolean
+          title: Notified Firing
+          default: false
+        notified_resolved:
+          type: boolean
+          title: Notified Resolved
+          default: false
+        pending_notification:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pending Notification
+          description: firing, escalated, unsilenced or resolved, until it is sent
+        notify_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notify Error
+        history:
+          items:
+            $ref: '#/components/schemas/AlertEvent'
+          type: array
+          title: History
+        duration_s:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Duration S
+          readOnly: true
+      type: object
+      required:
+      - dedup_key
+      - rule_id
+      - rule_name
+      - instance_id
+      - instance_name
+      - team
+      - metric
+      - severity
+      - value
+      - threshold
+      - started_at
+      - updated_at
+      - duration_s
+      title: AlertWithHistory
     Engine:
       type: string
       enum:
@@ -488,6 +1181,14 @@ components:
       - email
       - password
       title: LoginRequest
+    Operator:
+      type: string
+      enum:
+      - '>'
+      - '>='
+      - <
+      - <=
+      title: Operator
     RefreshRequest:
       properties:
         refresh_token:
@@ -497,6 +1198,35 @@ components:
       required:
       - refresh_token
       title: RefreshRequest
+    RuleScope:
+      type: string
+      enum:
+      - global
+      - tag
+      - instance
+      title: RuleScope
+    Severity:
+      type: string
+      enum:
+      - warning
+      - critical
+      title: Severity
+    SilenceRequest:
+      properties:
+        until:
+          type: string
+          format: date-time
+          title: Until
+          description: When the silence ends; at most 7 days from now
+        note:
+          type: string
+          maxLength: 500
+          title: Note
+          default: ''
+      type: object
+      required:
+      - until
+      title: SilenceRequest
     Status:
       type: string
       enum:
