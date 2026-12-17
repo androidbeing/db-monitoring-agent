@@ -18,6 +18,19 @@ FROM pg_stat_activity
 WHERE backend_type = 'client backend'
 """
 
+# FR-COL-015: the busiest client sessions, longest-running query first. No query text and no
+# client address; total counts every non-idle session before the limit.
+SESSIONS_SQL = """
+SELECT pid, usename AS user_name, application_name, state, wait_event_type, wait_event,
+       extract(epoch FROM now() - query_start)::float8 AS query_age_s,
+       extract(epoch FROM now() - xact_start)::float8 AS xact_age_s,
+       query_id, count(*) OVER () AS total
+FROM pg_stat_activity
+WHERE backend_type = 'client backend' AND state <> 'idle' AND pid <> pg_backend_pid()
+ORDER BY query_start ASC NULLS LAST
+LIMIT $1
+"""
+
 # Cheap first pass: pg_blocking_pids() is only called when this finds ungranted locks.
 LOCKS_SQL = """
 SELECT

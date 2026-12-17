@@ -51,6 +51,7 @@ def _defs() -> dict[str, MetricDef]:
         ("connections_used_pct", g.CONNECTIONS, "%", "gauge", "derived", None),
         ("idle_in_txn_count", g.CONNECTIONS, "count", "gauge", "pg_stat_activity", None),
         ("longest_txn_s", g.CONNECTIONS, "s", "gauge", "pg_stat_activity.xact_start", None),
+        ("sessions", g.CONNECTIONS, "sessions", "list", "pg_stat_activity", None),
         ("lock_waits", g.LOCKS, "count", "gauge", "pg_locks", None),
         ("blocked_sessions", g.LOCKS, "count", "gauge", "pg_blocking_pids()", None),
         ("deadlocks_total", g.LOCKS, "count", "counter", "pg_stat_database", "deadlocks_per_s"),
@@ -125,7 +126,7 @@ METRIC_MAP: dict[str, MetricDef] = _defs()
 
 class PostgresPlugin:
     name = "postgresql"
-    version = "0.2.0"
+    version = "0.3.0"
     supported_versions = SUPPORTED_MAJOR_VERSIONS
     capabilities: ClassVar[set[Capability]] = {
         Capability.HEALTH,

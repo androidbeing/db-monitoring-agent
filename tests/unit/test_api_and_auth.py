@@ -55,7 +55,7 @@ def test_plugins_endpoint_lists_postgresql(
     plugins = client.get("/api/v1/plugins", headers=auth_headers(Role.ADMIN)).json()
     assert {
         "name": "postgresql",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "supported_versions": [18],
         "capabilities": [
             "capacity",

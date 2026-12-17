@@ -219,6 +219,17 @@ requirements:
     tests:
       - tests/integration/test_postgresql_plugin.py::test_fr_col_014_capacity
       - tests/unit/test_postgresql_probes.py::test_fr_col_014_capacity
+  FR-COL-015:
+    title: "Sessions snapshot"
+    priority: M
+    spec: specs/features/010-instance-detail.md
+    status: done
+    modules:
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/probes.py
+      - plugins/dbsentinel-postgresql/src/dbsentinel_postgresql/sql.py
+    tests:
+      - tests/integration/test_postgresql_plugin.py::test_fr_col_015_sessions_snapshot_sees_an_open_transaction
+      - tests/unit/test_postgresql_probes.py::test_fr_col_015_sessions_snapshot_without_text_or_address
   FR-HLT-001:
     title: "Compute a status (green, amber, red, unknown) per instance from rules"
     priority: M
@@ -392,10 +403,19 @@ requirements:
   FR-UI-002:
     title: "Instance detail"
     priority: M
-    spec: specs/features/006-dashboard.md
-    status: planned
-    modules: []
-    tests: []
+    spec: specs/features/010-instance-detail.md
+    status: done
+    modules:
+      - dashboard/pages/2_Instance.py
+      - dashboard/instance_view.py
+      - dashboard/client.py
+    tests:
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_charts_only_gauges_by_group_and_unit
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_figure_has_a_band_for_one_series_and_steps_for_up
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_page_asks_to_sign_in_first
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_page_shows_status_charts_and_tables_from_the_api
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_range_picker_presets_and_custom_days
+      - tests/unit/test_dashboard_instance.py::test_fr_ui_002_tables_counts_and_freshness
   FR-UI-003:
     title: "Alerts and recommendations views"
     priority: M
@@ -426,6 +446,48 @@ requirements:
     status: planned
     modules: []
     tests: []
+  FR-API-003:
+    title: "Metric time series"
+    priority: M
+    spec: specs/features/010-instance-detail.md
+    status: done
+    modules:
+      - src/dbsentinel/api/routers/instances.py
+      - src/dbsentinel/domain/series.py
+      - src/dbsentinel/storage/metric_store.py
+      - src/dbsentinel/storage/pg_store.py
+      - src/dbsentinel/storage/migrations/0003_rollups_timescale.sql
+    tests:
+      - tests/integration/test_metric_store.py::test_fr_api_003_raw_and_rollup_series_agree
+      - tests/integration/test_metric_store.py::test_fr_api_003_rollups_include_samples_not_yet_materialised
+      - tests/unit/test_metric_series.py::test_fr_api_003_buckets_align_to_utc_and_step_picks_the_source
+      - tests/unit/test_metric_series.py::test_fr_api_003_buckets_hold_avg_min_max_and_count
+      - tests/unit/test_metric_series.py::test_fr_api_003_default_step_gives_at_most_720_buckets
+      - tests/unit/test_metric_series.py::test_fr_api_003_defaults_to_the_last_hour
+      - tests/unit/test_metric_series.py::test_fr_api_003_invalid_requests_are_422
+      - tests/unit/test_metric_series.py::test_fr_api_003_labelled_series_only_when_asked
+      - tests/unit/test_metric_series.py::test_fr_api_003_needs_aware_times_a_known_instance_and_a_token
+  FR-API-004:
+    title: "Snapshots"
+    priority: M
+    spec: specs/features/010-instance-detail.md
+    status: done
+    modules:
+      - src/dbsentinel/api/routers/instances.py
+      - src/dbsentinel/storage/metric_store.py
+      - src/dbsentinel/storage/pg_store.py
+    tests:
+      - tests/integration/test_metric_store.py::test_fr_api_004_snapshot_at_a_time
+      - tests/unit/test_metric_series.py::test_fr_api_004_snapshot_at_or_before_a_time
+  FR-API-005:
+    title: "Metric catalog"
+    priority: S
+    spec: specs/features/010-instance-detail.md
+    status: done
+    modules:
+      - src/dbsentinel/api/routers/metrics_catalog.py
+    tests:
+      - tests/unit/test_metric_series.py::test_fr_api_005_catalog_lists_plugin_metrics_by_group
   FR-RPT-001:
     title: "Weekly digest per team"
     priority: C

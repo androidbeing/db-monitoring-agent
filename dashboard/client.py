@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 from typing import Any
 
 import httpx
+
+MAX_NAMES_PER_CALL = 50
 
 
 class ApiClient:
@@ -47,4 +50,50 @@ class ApiClient:
 
     def instance_status(self, instance_id: str) -> dict[str, Any]:
         result: dict[str, Any] = self._get(f"/instances/{instance_id}/status")
+        return result
+
+    def instance(self, instance_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._get(f"/instances/{instance_id}")
+        return result
+
+    def catalog(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._get("/metrics/catalog")
+        return result
+
+    def metrics(
+        self,
+        instance_id: str,
+        names: list[str],
+        start: datetime,
+        end: datetime,
+        *,
+        labelled: bool = False,
+    ) -> dict[str, Any]:
+        """FR-API-003: bucketed series; the server picks the step and the source. Names go in
+        batches of 50, the API's limit, and the series are joined."""
+        result: dict[str, Any] = {"series": []}
+        for i in range(0, len(names), MAX_NAMES_PER_CALL):
+            part: dict[str, Any] = self._get(
+                f"/instances/{instance_id}/metrics",
+                names=",".join(names[i : i + MAX_NAMES_PER_CALL]),
+                **{"from": start.isoformat(), "to": end.isoformat()},
+                labelled="true" if labelled else None,
+            )
+            result = {**part, "series": result["series"] + part["series"]}
+        return result
+
+    def snapshot(self, instance_id: str, kind: str, at: datetime) -> dict[str, Any] | None:
+        """FR-API-004: newest snapshot at or before `at`, or None when there is none."""
+        try:
+            result: dict[str, Any] = self._get(
+                f"/instances/{instance_id}/snapshots/{kind}", at=at.isoformat()
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                return None
+            raise
+        return result
+
+    def alerts(self, **filters: str | None) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._get("/alerts", **filters)
         return result

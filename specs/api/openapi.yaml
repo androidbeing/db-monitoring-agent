@@ -264,6 +264,125 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/instances/{instance_id}/metrics:
+    get:
+      tags:
+      - instances
+      summary: Instance Metrics
+      description: Bucketed time series for charts (FR-API-003, ADR 0014).
+      operationId: instance_metrics_api_v1_instances__instance_id__metrics_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: instance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Instance Id
+      - name: names
+        in: query
+        required: true
+        schema:
+          type: string
+          description: Comma-separated metric names, 1 to 50
+          title: Names
+        description: Comma-separated metric names, 1 to 50
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: To
+      - name: step
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Bucket width in seconds
+          title: Step
+        description: Bucket width in seconds
+      - name: labelled
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include per table and replica series
+          default: false
+          title: Labelled
+        description: Include per table and replica series
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricSeriesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/instances/{instance_id}/snapshots/{kind}:
+    get:
+      tags:
+      - instances
+      summary: Instance Snapshot
+      description: Newest snapshot of a kind at or before `at` (FR-API-004).
+      operationId: instance_snapshot_api_v1_instances__instance_id__snapshots__kind__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: instance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Instance Id
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/SnapshotKind'
+      - name: at
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: At
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/alert-rules:
     get:
       tags:
@@ -503,6 +622,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/metrics/catalog:
+    get:
+      tags:
+      - metrics
+      summary: Metric Catalog
+      operationId: metric_catalog_api_v1_metrics_catalog_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/MetricCatalogEntry'
+                type: array
+                title: Response Metric Catalog Api V1 Metrics Catalog Get
+      security:
+      - HTTPBearer: []
   /api/v1/plugins:
     get:
       tags:
@@ -1181,6 +1318,143 @@ components:
       - email
       - password
       title: LoginRequest
+    MetricCatalogEntry:
+      properties:
+        name:
+          type: string
+          title: Name
+        group:
+          $ref: '#/components/schemas/MetricGroup'
+        unit:
+          type: string
+          title: Unit
+        kind:
+          type: string
+          title: Kind
+          description: gauge, counter or list
+        source:
+          type: string
+          title: Source
+          description: Engine view or function the value comes from
+        engines:
+          items:
+            type: string
+          type: array
+          title: Engines
+      type: object
+      required:
+      - name
+      - group
+      - unit
+      - kind
+      - source
+      - engines
+      title: MetricCatalogEntry
+    MetricGroup:
+      type: string
+      enum:
+      - health
+      - connections
+      - throughput
+      - latency
+      - queries
+      - locks
+      - cache_io
+      - replication
+      - capacity
+      - maintenance
+      - errors
+      title: MetricGroup
+    MetricPoint:
+      properties:
+        time:
+          type: string
+          format: date-time
+          title: Time
+          description: Start of the bucket, UTC
+        avg:
+          type: number
+          title: Avg
+        min:
+          type: number
+          title: Min
+        max:
+          type: number
+          title: Max
+        count:
+          type: integer
+          minimum: 1.0
+          title: Count
+          description: Raw samples behind the bucket
+      type: object
+      required:
+      - time
+      - avg
+      - min
+      - max
+      - count
+      title: MetricPoint
+    MetricSeries:
+      properties:
+        metric:
+          type: string
+          title: Metric
+        labels:
+          additionalProperties:
+            type: string
+          type: object
+          title: Labels
+        points:
+          items:
+            $ref: '#/components/schemas/MetricPoint'
+          type: array
+          title: Points
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
+        group:
+          anyOf:
+          - $ref: '#/components/schemas/MetricGroup'
+          - type: 'null'
+      type: object
+      required:
+      - metric
+      title: MetricSeries
+    MetricSeriesResponse:
+      properties:
+        instance_id:
+          type: string
+          format: uuid
+          title: Instance Id
+        from:
+          type: string
+          format: date-time
+          title: From
+        to:
+          type: string
+          format: date-time
+          title: To
+        step_s:
+          type: integer
+          title: Step S
+        source:
+          $ref: '#/components/schemas/SeriesSource'
+        series:
+          items:
+            $ref: '#/components/schemas/MetricSeries'
+          type: array
+          title: Series
+      type: object
+      required:
+      - instance_id
+      - from
+      - to
+      - step_s
+      - source
+      - series
+      title: MetricSeriesResponse
     Operator:
       type: string
       enum:
@@ -1205,6 +1479,13 @@ components:
       - tag
       - instance
       title: RuleScope
+    SeriesSource:
+      type: string
+      enum:
+      - raw
+      - rollup_5m
+      - rollup_1h
+      title: SeriesSource
     Severity:
       type: string
       enum:
@@ -1227,6 +1508,38 @@ components:
       required:
       - until
       title: SilenceRequest
+    Snapshot:
+      properties:
+        time:
+          type: string
+          format: date-time
+          title: Time
+        instance_id:
+          type: string
+          format: uuid
+          title: Instance Id
+        kind:
+          type: string
+          title: Kind
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - time
+      - instance_id
+      - kind
+      - payload
+      title: Snapshot
+    SnapshotKind:
+      type: string
+      enum:
+      - top_queries
+      - sessions
+      - blocking_chain
+      - unused_indexes
+      title: SnapshotKind
     Status:
       type: string
       enum:

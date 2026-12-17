@@ -162,6 +162,42 @@ async def test_fr_col_007_longest_transaction_is_seen(admin: Any, monitor: Any) 
     assert got["idle_in_txn_count"] >= 1
 
 
+@pytest.mark.fr("FR-COL-015")
+async def test_fr_col_015_sessions_snapshot_sees_an_open_transaction(
+    admin: Any, monitor: Any
+) -> None:
+    holder = await asyncpg.connect(DSN, server_settings={"application_name": "it-holder"})
+    try:
+        tx = holder.transaction()
+        await tx.start()
+        await holder.execute("SELECT txid_current()")
+        holder_pid = await holder.fetchval("SELECT pg_backend_pid()")
+        own_pid = await monitor.fetchval("SELECT pg_backend_pid()")
+        items = await probes.ConnectionsProbe().collect(monitor, ctx())
+        await tx.rollback()
+    finally:
+        await holder.close()
+    payload = snapshot(items, "sessions")
+    by_pid = {s["pid"]: s for s in payload["sessions"]}
+    assert own_pid not in by_pid
+    held = by_pid[holder_pid]
+    assert held["state"] == "idle in transaction"
+    assert held["application"] == "it-holder"
+    assert held["xact_age_s"] is not None and held["xact_age_s"] >= 0
+    assert set(held) == {
+        "pid",
+        "user",
+        "application",
+        "state",
+        "wait_event_type",
+        "wait_event",
+        "query_age_s",
+        "xact_age_s",
+        "query_id",
+    }
+    assert payload["total"] >= 1
+
+
 @pytest.mark.fr("FR-COL-008")
 async def test_fr_col_008_real_blocking_chain(admin: Any, monitor: Any) -> None:
     await admin.execute("CREATE TABLE IF NOT EXISTS dbsentinel_it_lock (id int)")

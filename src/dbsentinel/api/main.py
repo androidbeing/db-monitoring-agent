@@ -14,7 +14,15 @@ from fastapi.responses import JSONResponse
 
 from dbsentinel import __version__
 from dbsentinel.agent.alerting import AlertEngine
-from dbsentinel.api.routers import alert_rules, alerts, auth, health, instances, plugins
+from dbsentinel.api.routers import (
+    alert_rules,
+    alerts,
+    auth,
+    health,
+    instances,
+    metrics_catalog,
+    plugins,
+)
 from dbsentinel.api.state import AppState, User
 from dbsentinel.collectors.scheduler import CollectionScheduler
 from dbsentinel.collectors.service import CollectionService
@@ -123,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         instances.router,
         alert_rules.router,
         alerts.router,
+        metrics_catalog.router,
         plugins.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
