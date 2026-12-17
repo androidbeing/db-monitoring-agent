@@ -5,6 +5,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 
+def within_window(last_sent: datetime | None, now: datetime, window: timedelta) -> bool:
+    """True when a notification for the same key went out less than `window` ago."""
+    return last_sent is not None and now - last_sent < window
+
+
 class Deduplicator:
     """The same alert key notifies at most once per window while it is firing."""
 
@@ -13,8 +18,7 @@ class Deduplicator:
         self._last_sent: dict[str, datetime] = {}
 
     def should_send(self, dedup_key: str, now: datetime) -> bool:
-        last = self._last_sent.get(dedup_key)
-        if last is not None and now - last < self.window:
+        if within_window(self._last_sent.get(dedup_key), now, self.window):
             return False
         self._last_sent[dedup_key] = now
         return True

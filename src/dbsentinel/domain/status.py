@@ -66,5 +66,8 @@ class AvailabilityTracker:
         self._failures[instance_id] = self._failures.get(instance_id, 0) + 1
         return self._failures[instance_id] >= self.down_after
 
+    def failures(self, instance_id: UUID) -> int:
+        return self._failures.get(instance_id, 0)
+
     def is_down(self, instance_id: UUID) -> bool:
         return self._failures.get(instance_id, 0) >= self.down_after

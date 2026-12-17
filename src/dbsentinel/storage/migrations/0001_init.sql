@@ -1,7 +1,7 @@
--- Agent store schema, first cut (ADR 0002). PostgreSQL 18 + TimescaleDB.
--- Applied by Alembic once the SQLAlchemy store lands; kept as plain SQL for review.
-
-CREATE EXTENSION IF NOT EXISTS timescaledb;
+-- Agent store schema, first cut (ADR 0002). Plain PostgreSQL 18 tables; TimescaleDB features
+-- (hypertables, compression, retention) are in 0002_timescale.sql.
+-- Applied in order by dbsentinel.storage.pg_store.apply_migrations, which records each file in
+-- schema_migration. Alembic takes over once the SQLAlchemy metadata store lands.
 
 CREATE TABLE IF NOT EXISTS team (
     id uuid PRIMARY KEY,
@@ -33,15 +33,8 @@ CREATE TABLE IF NOT EXISTS sample (
     value double precision NOT NULL,
     labels jsonb NOT NULL DEFAULT '{}'
 );
-SELECT create_hypertable('sample', by_range('time'), if_not_exists => TRUE);
 CREATE INDEX IF NOT EXISTS sample_instance_metric_time
     ON sample (instance_id, metric, time DESC);
-
-ALTER TABLE sample SET (
-    timescaledb.compress,
-    timescaledb.compress_segmentby = 'instance_id, metric'
-);
-SELECT add_compression_policy('sample', INTERVAL '7 days', if_not_exists => TRUE);
 
 CREATE TABLE IF NOT EXISTS snapshot (
     time timestamptz NOT NULL,
@@ -49,10 +42,5 @@ CREATE TABLE IF NOT EXISTS snapshot (
     kind text NOT NULL,
     payload jsonb NOT NULL
 );
-SELECT create_hypertable('snapshot', by_range('time'), if_not_exists => TRUE);
-
--- Retention defaults; the app re-applies these from config (retention.* settings).
-SELECT add_retention_policy('sample', INTERVAL '14 days', if_not_exists => TRUE);
-SELECT add_retention_policy('snapshot', INTERVAL '30 days', if_not_exists => TRUE);
-
--- TODO(FR-UI-002): continuous aggregates sample_rollup_5m (90 days) and sample_rollup_1h (2 years).
+CREATE INDEX IF NOT EXISTS snapshot_instance_kind_time
+    ON snapshot (instance_id, kind, time DESC);

@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,8 +36,13 @@ class CollectionDefaults(BaseModel):
     capacity_interval_s: int = 900
     inventory_interval_s: int = 21600
     probe_timeout_s: float = 5.0
+    connect_timeout_s: float = 10.0
     down_after_failures: int = 3
     max_connections_per_instance: int = 1
+    slow_query_threshold_ms: float = Field(default=1000.0, gt=0, description="FR-COL-010")
+    sync_interval_s: int = Field(
+        default=30, ge=5, description="How often new or disabled instances are picked up"
+    )
 
 
 class SmtpSettings(BaseModel):
@@ -47,6 +52,36 @@ class SmtpSettings(BaseModel):
     password: SecretStr | None = None
     sender: str = "dbsentinel@example.com"
     starttls: bool = False
+
+
+class AlertRoute(BaseModel):
+    """Who gets email for a team's alerts, by severity (FR-ALR-004)."""
+
+    team: str = Field(min_length=1)
+    recipients: list[str] = Field(min_length=1)
+    severities: list[Literal["warning", "critical"]] = ["warning", "critical"]
+
+    @field_validator("recipients")
+    @classmethod
+    def _looks_like_email(cls, value: list[str]) -> list[str]:
+        for address in value:
+            local, at, domain = address.partition("@")
+            if not (at and local and "." in domain) or " " in address:
+                raise ValueError(f"not an email address: {address!r}")
+        return value
+
+
+class AlertingSettings(BaseModel):
+    """Alert engine (spec: features/009, ADR 0013)."""
+
+    evaluation_interval_s: int = Field(default=60, ge=5, description="FR-ALR-008")
+    dedup_window_s: int = Field(default=900, ge=0, description="FR-ALR-003")
+    flap_window_s: int = Field(default=900, ge=0, description="FR-ALR-003")
+    default_rules: bool = Field(True, description="Seed the built-in rules (FR-ALR-006)")
+    routes: list[AlertRoute] = Field(default_factory=list)
+    default_recipients: list[str] = Field(
+        default_factory=list, description="Used when no route matches the team and severity"
+    )
 
 
 class LlmSettings(BaseModel):
@@ -75,6 +110,12 @@ class Settings(BaseSettings):
     bootstrap_admin_password: SecretStr | None = None
 
     store_dsn: str = "postgresql://dbsentinel:dbsentinel@localhost:5432/dbsentinel"
+    metric_store: Literal["memory", "postgres"] = Field(
+        "memory", description="postgres writes to the agent store at store_dsn (FR-COL-006)"
+    )
+    collector_enabled: bool = Field(
+        True, description="Run the scheduler and collectors in the API process (dev mode)"
+    )
     secrets_provider: Literal["env", "aws"] = "env"
     aws_region: str | None = None
 
@@ -83,6 +124,7 @@ class Settings(BaseSettings):
     retention: RetentionSettings = RetentionSettings()
     collection: CollectionDefaults = CollectionDefaults()
     smtp: SmtpSettings = SmtpSettings()
+    alerting: AlertingSettings = AlertingSettings()
     llm: LlmSettings = LlmSettings()
 
 

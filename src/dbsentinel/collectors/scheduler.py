@@ -13,7 +13,7 @@ from uuid import UUID
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from dbsentinel.core.config import CollectionDefaults
-from dbsentinel.domain.models import MetricGroup
+from dbsentinel.domain.models import MetricGroup, utcnow
 
 GROUP_TIER: dict[MetricGroup, str] = {
     MetricGroup.HEALTH: "health",
@@ -63,6 +63,19 @@ class CollectionScheduler:
             replace_existing=True,
             max_instances=1,  # a cycle that overruns is skipped, not stacked (FR-COL-005)
             coalesce=True,
+        )
+        return job_id
+
+    def schedule_every(self, job_id: str, seconds: int, job: Callable[[], Awaitable[None]]) -> str:
+        self._scheduler.add_job(
+            job,
+            "interval",
+            seconds=seconds,
+            id=job_id,
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+            next_run_time=utcnow(),
         )
         return job_id
 

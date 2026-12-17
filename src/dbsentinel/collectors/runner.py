@@ -9,7 +9,7 @@ from typing import Any
 import structlog
 
 from dbsentinel.domain.models import Sample, Snapshot
-from dbsentinel.plugins.protocols import Probe, ProbeContext
+from dbsentinel.plugins.protocols import CapabilityGap, Probe, ProbeContext
 
 log = structlog.get_logger(__name__)
 
@@ -20,12 +20,15 @@ class ProbeResult:
     items: list[Sample | Snapshot] = field(default_factory=list)
     error: str | None = None
     timed_out: bool = False
+    gap: str | None = None  # a missing extension or permission, not a failure
 
 
 async def run_probe(probe: Probe, conn: Any, ctx: ProbeContext, timeout_s: float) -> ProbeResult:
     """Run one probe; a probe past its timeout is cancelled and recorded as a failed sample."""
     try:
         items = await asyncio.wait_for(probe.collect(conn, ctx), timeout=timeout_s)
+    except CapabilityGap as gap:
+        return ProbeResult(ok=True, gap=str(gap))
     except TimeoutError:
         log.warning("probe_timeout", instance_id=str(ctx.instance_id), group=probe.group)
         return ProbeResult(ok=False, error="timeout", timed_out=True)

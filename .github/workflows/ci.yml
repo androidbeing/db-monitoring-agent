@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
+        # A monitored PostgreSQL 18 for the plugin's integration tests
         image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
@@ -21,10 +22,34 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-retries 10
+      store:
+        # The agent store: PostgreSQL 18 with TimescaleDB (ADR 0002)
+        image: timescale/timescaledb:2.32.3-pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
     env:
       DBSENTINEL_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      DBSENTINEL_TEST_REQUIRE_STATEMENTS: "1"
+      DBSENTINEL_TEST_STORE_DSN: postgresql://postgres:postgres@localhost:5434/postgres
+      DBSENTINEL_TEST_EXPECT_TIMESCALE: "1"
     steps:
       - uses: actions/checkout@v4
+      - name: Preload pg_stat_statements on the monitored PostgreSQL 18
+        # Service containers take no command, so set it and restart the container.
+        run: |
+          id="${{ job.services.postgres.id }}"
+          docker exec "$id" psql -U postgres -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
+          docker restart "$id"
+          for _ in $(seq 1 30); do
+            docker exec "$id" pg_isready -U postgres -h localhost && break
+            sleep 1
+          done
+          docker exec "$id" psql -U postgres -tAc "SHOW shared_preload_libraries"
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
