@@ -20,6 +20,7 @@ from dbsentinel_postgresql import sql
 DEFAULT_SLOW_QUERY_THRESHOLD_MS = 1000.0
 TOP_QUERIES = 20
 TOP_BLOAT_TABLES = 20
+TOP_SESSIONS = 20
 
 Items = list[Sample | Snapshot]
 
@@ -48,7 +49,7 @@ class HealthProbe:
 
 
 class ConnectionsProbe:
-    """FR-COL-007: client backend counts from pg_stat_activity."""
+    """FR-COL-007: client backend counts from pg_stat_activity. FR-COL-015: sessions snapshot."""
 
     group = MetricGroup.CONNECTIONS
     default_interval_s = 60
@@ -64,7 +65,38 @@ class ConnectionsProbe:
             "longest_txn_s": float(row["longest_txn_s"]),
             "connections_used_pct": 100.0 * (active + idle) / max_conn if max_conn else 0.0,
         }
-        return [_sample(ctx, k, v) for k, v in values.items()]
+        items: Items = [_sample(ctx, k, v) for k, v in values.items()]
+        items.append(
+            _snapshot(
+                ctx, "sessions", sessions_payload(await conn.fetch(sql.SESSIONS_SQL, TOP_SESSIONS))
+            )
+        )
+        return items
+
+
+def _age(value: Any) -> float | None:
+    return None if value is None else round(float(value), 3)
+
+
+def sessions_payload(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """FR-COL-015: busiest sessions without query text or client address."""
+    return {
+        "total": int(rows[0]["total"]) if rows else 0,
+        "sessions": [
+            {
+                "pid": int(r["pid"]),
+                "user": r["user_name"],
+                "application": r["application_name"] or None,
+                "state": r["state"],
+                "wait_event_type": r["wait_event_type"],
+                "wait_event": r["wait_event"],
+                "query_age_s": _age(r["query_age_s"]),
+                "xact_age_s": _age(r["xact_age_s"]),
+                "query_id": None if r["query_id"] is None else str(r["query_id"]),
+            }
+            for r in rows
+        ],
+    }
 
 
 def blocking_chains(

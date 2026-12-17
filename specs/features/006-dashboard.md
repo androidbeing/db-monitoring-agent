@@ -20,7 +20,7 @@ Priority: M = must for MVP, S = should, C = could.
 ## Tasks
 
 - [ ] Fleet page with status, score, engine, environment and open alerts; under 3 s for 500 instances (FR-UI-001)
-- [ ] Instance page with Plotly charts per metric group and a 1 h to 90 d picker (FR-UI-002)
+- [x] Instance page with Plotly charts per metric group and a 1 h to 90 d picker (FR-UI-002), refined in [instance detail](010-instance-detail.md)
 - [ ] Alerts and recommendations pages with role-aware actions (FR-UI-003)
 - [ ] Admin pages (FR-UI-004)
 - [ ] Playwright timing test (NFR-006)

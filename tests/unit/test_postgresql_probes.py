@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -72,7 +73,8 @@ async def test_fr_col_007_connections_include_longest_transaction() -> None:
                 "idle_in_txn": 1,
                 "longest_txn_s": 42.5,
                 "max_conn": 100,
-            }
+            },
+            "SESSIONS_SQL": [],
         }
     )
     got = samples(await probes.ConnectionsProbe().collect(conn, ctx()))
@@ -83,6 +85,88 @@ async def test_fr_col_007_connections_include_longest_transaction() -> None:
         "idle_in_txn_count": 1.0,
         "longest_txn_s": 42.5,
         "connections_used_pct": 8.0,
+    }
+
+
+@pytest.mark.fr("FR-COL-015")
+async def test_fr_col_015_sessions_snapshot_without_text_or_address() -> None:
+    limits: list[int] = []
+
+    def sessions(limit: int) -> list[dict[str, Any]]:
+        limits.append(limit)
+        return [
+            {
+                "pid": 4242,
+                "user_name": "orders_app",
+                "application_name": "checkout",
+                "state": "active",
+                "wait_event_type": "Lock",
+                "wait_event": "transactionid",
+                "query_age_s": 12.34567,
+                "xact_age_s": 30.0,
+                "query_id": -8123,
+                "total": 37,
+            },
+            {
+                "pid": 4243,
+                "user_name": "orders_app",
+                "application_name": "",
+                "state": "idle in transaction",
+                "wait_event_type": "Client",
+                "wait_event": "ClientRead",
+                "query_age_s": None,
+                "xact_age_s": None,
+                "query_id": None,
+                "total": 37,
+            },
+        ]
+
+    conn = FakeConn(
+        {
+            "CONNECTIONS_SQL": {
+                "active": 1,
+                "idle": 0,
+                "idle_in_txn": 1,
+                "longest_txn_s": 30.0,
+                "max_conn": 100,
+            },
+            "SESSIONS_SQL": sessions,
+        }
+    )
+    payload = snapshot(await probes.ConnectionsProbe().collect(conn, ctx()), "sessions")
+    assert limits == [20]
+    assert payload["total"] == 37
+    first, second = payload["sessions"]
+    assert first == {
+        "pid": 4242,
+        "user": "orders_app",
+        "application": "checkout",
+        "state": "active",
+        "wait_event_type": "Lock",
+        "wait_event": "transactionid",
+        "query_age_s": 12.346,
+        "xact_age_s": 30.0,
+        "query_id": "-8123",
+    }
+    assert second["application"] is None and second["query_id"] is None
+    select_list = sql.SESSIONS_SQL.split("FROM pg_stat_activity")[0]
+    assert re.search(r"\bquery\b", select_list) is None, "no query text"
+    assert "client_addr" not in sql.SESSIONS_SQL
+    empty = FakeConn(
+        {
+            "CONNECTIONS_SQL": {
+                "active": 0,
+                "idle": 0,
+                "idle_in_txn": 0,
+                "longest_txn_s": 0.0,
+                "max_conn": 100,
+            },
+            "SESSIONS_SQL": [],
+        }
+    )
+    assert snapshot(await probes.ConnectionsProbe().collect(empty, ctx()), "sessions") == {
+        "total": 0,
+        "sessions": [],
     }
 
 

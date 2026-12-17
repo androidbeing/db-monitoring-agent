@@ -18,6 +18,14 @@ import asyncpg
 import structlog
 
 from dbsentinel.domain.models import Sample, Snapshot
+from dbsentinel.domain.series import (
+    ROLLUP_WIDTH_S,
+    MetricPoint,
+    SeriesData,
+    SeriesResult,
+    SeriesSource,
+    source_for,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -60,11 +68,50 @@ async def apply_migrations(conn: Any) -> list[str]:
     return applied
 
 
-class PostgresMetricStore:
-    """MetricStore backed by the agent store's sample and snapshot tables."""
+_ORIGIN = "TIMESTAMPTZ '2000-01-01 00:00:00+00'"
+_RAW_SERIES_SQL = """
+SELECT metric, labels::text AS labels,
+       date_bin(make_interval(secs => $5), time, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS bucket,
+       avg(value) AS avg, min(value) AS min, max(value) AS max, count(*) AS count
+FROM sample
+WHERE instance_id = $1 AND metric = ANY($2::text[]) AND time >= $3 AND time <= $4
+  AND ($6 OR labels = '{}'::jsonb)
+GROUP BY metric, labels, 3
+ORDER BY metric, labels::text, 3
+"""
+_ROLLUP_VIEWS = {
+    SeriesSource.ROLLUP_5M: "sample_rollup_5m",
+    SeriesSource.ROLLUP_1H: "sample_rollup_1h",
+}
 
-    def __init__(self, pool: Any) -> None:
+
+def _rollup_series_sql(view: str) -> str:
+    """Coarser buckets from a rollup: exact average from sum and count (ADR 0014)."""
+    if view not in _ROLLUP_VIEWS.values():
+        raise ValueError(f"unknown rollup view {view!r}")
+    return f"""
+SELECT metric, labels::text AS labels,
+       date_bin(make_interval(secs => $5), bucket, {_ORIGIN}) AS bucket,
+       sum(sum) / sum(count) AS avg, min(min) AS min, max(max) AS max, sum(count) AS count
+FROM {view}
+WHERE instance_id = $1 AND metric = ANY($2::text[])
+  AND bucket > $3::timestamptz - make_interval(secs => $7) AND bucket <= $4::timestamptz
+  AND ($6 OR labels = '{{}}'::jsonb)
+GROUP BY metric, labels, 3
+ORDER BY metric, labels::text, 3
+"""  # noqa: S608  # view comes from the fixed _ROLLUP_VIEWS map, not from input
+
+
+class PostgresMetricStore:
+    """MetricStore backed by the agent store's sample and snapshot tables.
+
+    rollups is true when the TimescaleDB rollups from 0003_rollups_timescale.sql exist; without
+    them every step reads raw samples.
+    """
+
+    def __init__(self, pool: Any, *, rollups: bool = False) -> None:
         self._pool = pool
+        self.rollups = rollups
 
     @classmethod
     async def connect(cls, dsn: str, *, migrate: bool = True) -> PostgresMetricStore:
@@ -74,7 +121,11 @@ class PostgresMetricStore:
                 applied = await apply_migrations(conn)
             if applied:
                 log.info("store_migrated", applied=applied)
-        return cls(pool)
+        async with pool.acquire() as conn:
+            rollups = bool(
+                await conn.fetchval("SELECT to_regclass('sample_rollup_5m') IS NOT NULL")
+            )
+        return cls(pool, rollups=rollups)
 
     async def close(self) -> None:
         await self._pool.close()
@@ -140,13 +191,18 @@ class PostgresMetricStore:
             )
         return {r["metric"]: r["value"] for r in rows}
 
-    async def latest_snapshot(self, instance_id: UUID, kind: str) -> Snapshot | None:
+    async def latest_snapshot(
+        self, instance_id: UUID, kind: str, at: datetime | None = None
+    ) -> Snapshot | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 "SELECT time, instance_id, kind, payload::text AS payload FROM snapshot "
-                "WHERE instance_id = $1 AND kind = $2 ORDER BY time DESC LIMIT 1",
+                "WHERE instance_id = $1 AND kind = $2 "
+                "AND ($3::timestamptz IS NULL OR time <= $3) "
+                "ORDER BY time DESC LIMIT 1",
                 instance_id,
                 kind,
+                at,
             )
         if row is None:
             return None
@@ -156,3 +212,38 @@ class PostgresMetricStore:
             kind=row["kind"],
             payload=json.loads(row["payload"]),
         )
+
+    async def series(
+        self,
+        instance_id: UUID,
+        metrics: list[str],
+        start: datetime,
+        end: datetime,
+        step_s: int,
+        *,
+        labelled: bool = False,
+    ) -> SeriesResult:
+        source = source_for(step_s, rollups=self.rollups)
+        args: list[Any] = [instance_id, metrics, start, end, float(step_s), labelled]
+        if source is SeriesSource.RAW:
+            query = _RAW_SERIES_SQL
+        else:
+            query = _rollup_series_sql(_ROLLUP_VIEWS[source])
+            args.append(float(ROLLUP_WIDTH_S[source]))
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(query, *args)
+        series: dict[tuple[str, str], SeriesData] = {}
+        for r in rows:
+            key = (r["metric"], r["labels"])
+            if key not in series:
+                series[key] = SeriesData(metric=r["metric"], labels=json.loads(r["labels"]))
+            series[key].points.append(
+                MetricPoint(
+                    time=r["bucket"],
+                    avg=float(r["avg"]),
+                    min=float(r["min"]),
+                    max=float(r["max"]),
+                    count=int(r["count"]),
+                )
+            )
+        return SeriesResult(source=source, series=list(series.values()))

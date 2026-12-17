@@ -27,6 +27,7 @@ stored raw and their per-second rate is written beside them (`*_per_s`).
 | up, probe_latency_ms | `SELECT 1`, timed by the collector | built |
 | connections_active, connections_idle, idle_in_txn_count, longest_txn_s | `pg_stat_activity` (client backends) | built |
 | connections_max | `current_setting('max_connections')` | built |
+| sessions (snapshot, FR-COL-015) | `pg_stat_activity` client backends that are not idle, top 20, no query text or client address | built |
 | connections_used_pct | derived: (active + idle) / max | built |
 | uptime_s, server_version_num | `pg_postmaster_start_time()`, `server_version_num` | built |
 | transactions_total → transactions_per_s | `pg_stat_database` xact_commit + xact_rollback | built |
